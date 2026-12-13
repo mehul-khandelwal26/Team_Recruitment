@@ -1,7 +1,8 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import type { User, AuthStatusResponse } from '@/types';
 import { apiService } from '@/lib/api-services';
-import { getStoredAuthToken, setStoredAuthToken } from '@/lib/api-client';
+import { ApiError, getStoredAuthToken, setStoredAuthToken } from '@/lib/api-client';
+import { Button } from '@/components/ui/button';
 import { queryClient } from '@/lib/query-client';
 
 interface AuthContextType {
@@ -61,20 +62,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
               const currentUser = await apiService.getMe();
               if (isMounted) setUser(currentUser);
             } catch (err) {
-              // Token invalid or expired
-              if (isMounted) {
-                queryClient.clear();
-                setStoredAuthToken(null);
-                setToken(null);
-                setUser(null);
-              }
+              // The API client handles expired sessions. Keep credentials on transient failures.
+              if (!(err instanceof ApiError && err.status === 401)) throw err;
             }
           }
         }
       } catch (err: any) {
         console.error('Failed to initialize auth status:', err);
         if (isMounted) {
-          // If status fails, assume offline or fallback
+          setAuthStatus(null);
           setError(err?.message || 'Failed to connect to authentication service');
         }
       } finally {
@@ -153,7 +149,21 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const clearError = useCallback(() => setError(null), []);
 
-  const isAuthenticated = !authStatus?.auth_enabled || !!user;
+  const isAuthenticated = authStatus?.auth_enabled === false || !!user;
+
+  if (!isLoading && typeof authStatus?.auth_enabled !== 'boolean') {
+    return (
+      <main className="grid min-h-screen place-items-center bg-background p-6">
+        <section className="w-full max-w-sm rounded-xl border bg-card p-6 text-center shadow-sm">
+          <h1 role="alert" className="text-lg font-semibold">We couldn’t verify your session</h1>
+          <p className="my-4 text-sm text-muted-foreground">
+            Check your connection and try again. If the service is starting up, it may take a minute.
+          </p>
+          <Button onClick={() => window.location.reload()}>Try again</Button>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <AuthContext.Provider

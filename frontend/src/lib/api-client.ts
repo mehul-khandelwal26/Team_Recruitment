@@ -100,7 +100,7 @@ async function request<T>(endpoint: string, options: RequestOptions = {}): Promi
   }
 
   if (!response.ok) {
-    if (response.status === 401 && typeof window !== 'undefined') {
+    if (response.status === 401 && token && token === getStoredAuthToken()) {
       setStoredAuthToken(null);
       window.dispatchEvent(new CustomEvent('auth:unauthorized'));
     }
@@ -203,7 +203,7 @@ export const apiClient = {
     }
 
     if (!res.ok) {
-      if (res.status === 401 && typeof window !== 'undefined') {
+      if (res.status === 401 && token && token === getStoredAuthToken()) {
         setStoredAuthToken(null);
         window.dispatchEvent(new CustomEvent('auth:unauthorized'));
       }
