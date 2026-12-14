@@ -106,7 +106,10 @@ export const LoginPage: React.FC = () => {
   // If already authenticated, redirect to destination
   useEffect(() => {
     if (isAuthenticated && user) {
-      const destination = (location.state as any)?.from?.pathname || '/';
+      const from = location.state?.from;
+      const destination = from?.pathname
+        ? { pathname: from.pathname, search: from.search, hash: from.hash }
+        : '/';
       navigate(destination, { replace: true });
     }
   }, [isAuthenticated, user, navigate, location]);
